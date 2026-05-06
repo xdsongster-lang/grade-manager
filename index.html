@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>成绩管理系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container { max-width: 900px; margin: 0 auto; }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2em;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+        }
+
+        .card h2 {
+            color: #333;
+            margin-bottom: 16px;
+            font-size: 1.3em;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .card-header h2 { margin-bottom: 0; }
+
+        .form-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .form-group label {
+            font-size: 0.85em;
+            color: #666;
+            margin-bottom: 4px;
+            font-weight: 500;
+        }
+
+        input, select {
+            padding: 10px 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+
+        button:active { transform: scale(0.96); }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-danger {
+            background: #ff4757;
+            color: white;
+            padding: 6px 12px;
+            font-size: 0.85em;
+        }
+
+        .btn-edit {
+            background: #ffa502;
+            color: white;
+            padding: 6px 12px;
+            font-size: 0.85em;
+        }
+
+        .btn-save {
+            background: #2ed573;
+            color: white;
+            padding: 6px 12px;
+            font-size: 0.85em;
+        }
+
+        .btn-cancel {
+            background: #a4b0be;
+            color: white;
+            padding: 6px 12px;
+            font-size: 0.85em;
+        }
+
+        .btn-export {
+            background: linear-gradient(135deg, #2ed573, #1abc9c);
+            color: white;
+            padding: 8px 16px;
+            font-size: 0.9em;
+        }
+
+        /* ===== Auth styles ===== */
+        .auth-container {
+            max-width: 420px;
+            margin: 60px auto;
+        }
+
+        .auth-card {
+            background: white;
+            border-radius: 16px;
+            padding: 32px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+        }
+
+        .auth-card h2 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 24px;
+        }
+
+        .auth-card .form-group {
+            margin-bottom: 16px;
+            min-width: unset;
+            flex: unset;
+            width: 100%;
+        }
+
+        .auth-card input {
+            width: 100%;
+        }
+
+        .auth-card button {
+            width: 100%;
+            margin-top: 8px;
+        }
+
+        .auth-tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .auth-tab {
+            flex: 1;
+            text-align: center;
+            padding: 12px;
+            cursor: pointer;
+            color: #999;
+            font-weight: 600;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+            background: none;
+            border-radius: 0;
+        }
+
+        .auth-tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .auth-error {
+            background: #fff5f5;
+            color: #ff4757;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.9em;
+            margin-bottom: 12px;
+            display: none;
+        }
+
+        .auth-info {
+            background: #f0f7ff;
+            color: #667eea;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.9em;
+            margin-bottom: 12px;
+            display: none;
+        }
+
+        /* User bar */
+        .user-bar {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .user-email {
+            color: white;
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .btn-logout {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 6px 14px;
+            font-size: 0.85em;
+            border: 1px solid rgba(255,255,255,0.4);
+        }
+
+        .btn-logout:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        /* Filter bar */
+        .filter-bar {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            margin-bottom: 16px;
+        }
+
+        .filter-bar .form-group {
+            min-width: 100px;
+            flex: unset;
+            width: 180px;
+        }
+
+        .filter-bar .btn-reset {
+            background: #a4b0be;
+            color: white;
+            padding: 10px 16px;
+            font-size: 0.9em;
+        }
+
+        /* Stats */
+        .stats {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .stat-box {
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 12px;
+            padding: 16px 20px;
+            flex: 1;
+            min-width: 140px;
+            text-align: center;
+        }
+
+        .stat-box .number {
+            font-size: 1.8em;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .stat-box .label {
+            font-size: 0.85em;
+            color: #666;
+            margin-top: 4px;
+        }
+
+        /* Table */
+        .table-wrapper { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+        }
+
+        th {
+            background: #f8f9fa;
+            padding: 12px;
+            text-align: left;
+            font-size: 0.9em;
+            color: #555;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 0.95em;
+        }
+
+        tr:hover { background: #f8f9fa; }
+
+        .score-high { color: #2ed573; font-weight: 700; }
+        .score-mid { color: #ffa502; font-weight: 700; }
+        .score-low { color: #ff4757; font-weight: 700; }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #2ed573;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.3s;
+            z-index: 1000;
+        }
+
+        .toast.show { opacity: 1; transform: translateY(0); }
+        .toast.error { background: #ff4757; }
+
+        .actions { display: flex; gap: 6px; }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 500;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-overlay.show { display: flex; }
+
+        .modal {
+            background: white;
+            border-radius: 16px;
+            padding: 28px;
+            width: 420px;
+            max-width: 90vw;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        .modal h3 {
+            margin-bottom: 20px;
+            color: #333;
+            font-size: 1.2em;
+        }
+
+        .modal .form-group {
+            margin-bottom: 14px;
+            min-width: unset;
+            flex: unset;
+            width: 100%;
+        }
+
+        .modal .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        .hidden { display: none !important; }
+
+        @media (max-width: 600px) {
+            .form-row { flex-direction: column; }
+            .form-group { min-width: 100%; }
+            .filter-bar .form-group { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== 登入/注册页面 ===== -->
+    <div id="authPage" class="auth-container">
+        <h1>📊 成绩管理系统</h1>
+        <div class="auth-card">
+            <div class="auth-tabs">
+                <button class="auth-tab active" onclick="switchTab('login')">登入</button>
+                <button class="auth-tab" onclick="switchTab('register')">注册</button>
+            </div>
+
+            <div class="auth-error" id="authError"></div>
+            <div class="auth-info" id="authInfo"></div>
+
+            <!-- 登入表单 -->
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>电子邮箱</label>
+                    <input type="email" id="loginEmail" placeholder="your@email.com" required>
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="loginPassword" placeholder="请输入密码" required minlength="6">
+                </div>
+                <button type="submit" class="btn-primary">登入</button>
+            </form>
+
+            <!-- 注册表单 -->
+            <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label>电子邮箱</label>
+                    <input type="email" id="regEmail" placeholder="your@email.com" required>
+                </div>
+                <div class="form-group">
+                    <label>密码（至少 6 位）</label>
+                    <input type="password" id="regPassword" placeholder="请设定密码" required minlength="6">
+                </div>
+                <div class="form-group">
+                    <label>确认密码</label>
+                    <input type="password" id="regPasswordConfirm" placeholder="再次输入密码" required minlength="6">
+                </div>
+                <button type="submit" class="btn-primary">注册</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===== 主应用（登入后才显示） ===== -->
+    <div id="appPage" class="container hidden">
+
+        <!-- 用户栏 -->
+        <div class="user-bar">
+            <span class="user-email" id="userEmail"></span>
+            <button class="btn-logout" onclick="handleLogout()">登出</button>
+        </div>
+
+        <h1>📊 成绩管理系统</h1>
+
+        <!-- 新增成绩 -->
+        <div class="card">
+            <h2>➕ 新增成绩</h2>
+            <form id="addForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>学生姓名</label>
+                        <input type="text" id="name" placeholder="例：王小明" required>
+                    </div>
+                    <div class="form-group">
+                        <label>科目</label>
+                        <select id="subject">
+                            <option value="语文">语文</option>
+                            <option value="数学">数学</option>
+                            <option value="英语">英语</option>
+                            <option value="物理">物理</option>
+                            <option value="化学">化学</option>
+                            <option value="生物">生物</option>
+                            <option value="历史">历史</option>
+                            <option value="地理">地理</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>分数 (0-100)</label>
+                        <input type="number" id="score" min="0" max="100" placeholder="85" required>
+                    </div>
+                    <div class="form-group">
+                        <label>学期</label>
+                        <input type="text" id="semester" value="2026-1">
+                    </div>
+                    <button type="submit" class="btn-primary">新增</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 统计 -->
+        <div class="card">
+            <h2>📈 成绩统计</h2>
+            <div class="stats">
+                <div class="stat-box">
+                    <div class="number" id="statCount">0</div>
+                    <div class="label">总笔数</div>
+                </div>
+                <div class="stat-box">
+                    <div class="number" id="statAvg">-</div>
+                    <div class="label">平均分</div>
+                </div>
+                <div class="stat-box">
+                    <div class="number" id="statMax">-</div>
+                    <div class="label">最高分</div>
+                </div>
+                <div class="stat-box">
+                    <div class="number" id="statMin">-</div>
+                    <div class="label">最低分</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 成绩列表 -->
+        <div class="card">
+            <div class="card-header">
+                <h2>📋 成绩列表</h2>
+                <button class="btn-export" onclick="exportExcel()">📥 汇出 Excel</button>
+            </div>
+
+            <div class="filter-bar">
+                <div class="form-group">
+                    <label>按姓名搜索</label>
+                    <input type="text" id="filterName" placeholder="输入姓名..." oninput="applyFilter()">
+                </div>
+                <div class="form-group">
+                    <label>按科目筛选</label>
+                    <select id="filterSubject" onchange="applyFilter()">
+                        <option value="">全部科目</option>
+                        <option value="语文">语文</option>
+                        <option value="数学">数学</option>
+                        <option value="英语">英语</option>
+                        <option value="物理">物理</option>
+                        <option value="化学">化学</option>
+                        <option value="生物">生物</option>
+                        <option value="历史">历史</option>
+                        <option value="地理">地理</option>
+                    </select>
+                </div>
+                <button class="btn-reset" onclick="resetFilter()">重置</button>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>姓名</th>
+                            <th>科目</th>
+                            <th>分数</th>
+                            <th>学期</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+                <div class="empty-state" id="emptyState">
+                    还没有成绩资料，试试新增一笔吧！
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑弹窗 -->
+    <div class="modal-overlay" id="editModal">
+        <div class="modal">
+            <h3>✏️ 编辑成绩</h3>
+            <input type="hidden" id="editId">
+            <div class="form-group">
+                <label>学生姓名</label>
+                <input type="text" id="editName">
+            </div>
+            <div class="form-group">
+                <label>科目</label>
+                <select id="editSubject">
+                    <option value="语文">语文</option>
+                    <option value="数学">数学</option>
+                    <option value="英语">英语</option>
+                    <option value="物理">物理</option>
+                    <option value="化学">化学</option>
+                    <option value="生物">生物</option>
+                    <option value="历史">历史</option>
+                    <option value="地理">地理</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>分数 (0-100)</label>
+                <input type="number" id="editScore" min="0" max="100">
+            </div>
+            <div class="form-group">
+                <label>学期</label>
+                <input type="text" id="editSemester">
+            </div>
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeEdit()">取消</button>
+                <button class="btn-save" onclick="saveEdit()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ===== Supabase 连接 =====
+        const SUPABASE_URL = 'https://yxsmntgtsctrahntizyg.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl4c21udGd0c2N0cmFobnRpenlnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwMzk5MTUsImV4cCI6MjA5MzYxNTkxNX0.u_K0_ENzHZIUl7R6UMFM8cJJ65_Md3sHHnGK7D0Yq2Y';
+
+        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let allGrades = [];
+        let currentUser = null;
+
+        // ===== Toast =====
+        function showToast(msg, isError = false) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = 'toast show' + (isError ? ' error' : '');
+            setTimeout(() => { t.className = 'toast'; }, 2500);
+        }
+
+        // ===== Auth: 切换登入/注册 =====
+        function switchTab(tab) {
+            document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+            document.getElementById('authError').style.display = 'none';
+            document.getElementById('authInfo').style.display = 'none';
+
+            if (tab === 'login') {
+                document.querySelectorAll('.auth-tab')[0].classList.add('active');
+                document.getElementById('loginForm').classList.remove('hidden');
+                document.getElementById('registerForm').classList.add('hidden');
+            } else {
+                document.querySelectorAll('.auth-tab')[1].classList.add('active');
+                document.getElementById('loginForm').classList.add('hidden');
+                document.getElementById('registerForm').classList.remove('hidden');
+            }
+        }
+
+        function showAuthError(msg) {
+            const el = document.getElementById('authError');
+            el.textContent = msg;
+            el.style.display = 'block';
+        }
+
+        function showAuthInfo(msg) {
+            const el = document.getElementById('authInfo');
+            el.textContent = msg;
+            el.style.display = 'block';
+        }
+
+        // ===== Auth: 注册 =====
+        async function handleRegister(e) {
+            e.preventDefault();
+            const email = document.getElementById('regEmail').value.trim();
+            const password = document.getElementById('regPassword').value;
+            const confirm = document.getElementById('regPasswordConfirm').value;
+
+            document.getElementById('authError').style.display = 'none';
+            document.getElementById('authInfo').style.display = 'none';
+
+            if (password !== confirm) {
+                showAuthError('两次输入的密码不一致');
+                return;
+            }
+
+            const { data, error } = await db.auth.signUp({ email, password });
+
+            if (error) {
+                showAuthError('注册失败：' + error.message);
+                return;
+            }
+
+            // 检查是否需要邮箱验证
+            if (data.user && !data.session) {
+                showAuthInfo('注册成功！请到邮箱点击验证链接后再登入。');
+                switchTab('login');
+            } else if (data.session) {
+                // 自动登入成功
+                currentUser = data.user;
+                showApp();
+            }
+        }
+
+        // ===== Auth: 登入 =====
+        async function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value;
+
+            document.getElementById('authError').style.display = 'none';
+
+            const { data, error } = await db.auth.signInWithPassword({ email, password });
+
+            if (error) {
+                showAuthError('登入失败：' + error.message);
+                return;
+            }
+
+            currentUser = data.user;
+            showApp();
+        }
+
+        // ===== Auth: 登出 =====
+        async function handleLogout() {
+            await db.auth.signOut();
+            currentUser = null;
+            allGrades = [];
+            document.getElementById('appPage').classList.add('hidden');
+            document.getElementById('authPage').classList.remove('hidden');
+        }
+
+        // ===== 显示主应用 =====
+        function showApp() {
+            document.getElementById('authPage').classList.add('hidden');
+            document.getElementById('appPage').classList.remove('hidden');
+            document.getElementById('userEmail').textContent = currentUser.email;
+            loadGrades();
+        }
+
+        // ===== 检查现有会话 =====
+        async function checkSession() {
+            const { data: { session } } = await db.auth.getSession();
+            if (session) {
+                currentUser = session.user;
+                showApp();
+            }
+        }
+
+        // ===== 分数样式 =====
+        function scoreClass(score) {
+            if (score >= 80) return 'score-high';
+            if (score >= 60) return 'score-mid';
+            return 'score-low';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ===== 载入成绩（RLS 自动只返回当前用户的资料） =====
+        async function loadGrades() {
+            const { data, error } = await db
+                .from('students')
+                .select('*')
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                showToast('载入失败：' + error.message, true);
+                return;
+            }
+
+            allGrades = data || [];
+            applyFilter();
+        }
+
+        // ===== 筛选 =====
+        function applyFilter() {
+            const nameKeyword = document.getElementById('filterName').value.trim().toLowerCase();
+            const subjectFilter = document.getElementById('filterSubject').value;
+
+            let filtered = allGrades;
+            if (nameKeyword) {
+                filtered = filtered.filter(r => r.name.toLowerCase().includes(nameKeyword));
+            }
+            if (subjectFilter) {
+                filtered = filtered.filter(r => r.subject === subjectFilter);
+            }
+
+            renderTable(filtered);
+            updateStats(filtered);
+        }
+
+        function resetFilter() {
+            document.getElementById('filterName').value = '';
+            document.getElementById('filterSubject').value = '';
+            applyFilter();
+        }
+
+        // ===== 渲染表格 =====
+        function renderTable(data) {
+            const tbody = document.getElementById('tableBody');
+            const emptyState = document.getElementById('emptyState');
+
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            tbody.innerHTML = data.map(row => `
+                <tr>
+                    <td>${escapeHtml(row.name)}</td>
+                    <td>${escapeHtml(row.subject)}</td>
+                    <td class="${scoreClass(row.score)}">${row.score}</td>
+                    <td>${escapeHtml(row.semester)}</td>
+                    <td class="actions">
+                        <button class="btn-edit" onclick="openEdit(${row.id})">编辑</button>
+                        <button class="btn-danger" onclick="deleteGrade(${row.id})">删除</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // ===== 统计 =====
+        function updateStats(data) {
+            const count = data.length;
+            document.getElementById('statCount').textContent = count;
+            if (count === 0) {
+                document.getElementById('statAvg').textContent = '-';
+                document.getElementById('statMax').textContent = '-';
+                document.getElementById('statMin').textContent = '-';
+                return;
+            }
+            const scores = data.map(d => d.score);
+            document.getElementById('statAvg').textContent = (scores.reduce((a, b) => a + b, 0) / count).toFixed(1);
+            document.getElementById('statMax').textContent = Math.max(...scores);
+            document.getElementById('statMin').textContent = Math.min(...scores);
+        }
+
+        // ===== 新增（自动带入 user_id） =====
+        document.getElementById('addForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('name').value.trim();
+            const subject = document.getElementById('subject').value;
+            const score = parseInt(document.getElementById('score').value);
+            const semester = document.getElementById('semester').value.trim();
+
+            if (!name || isNaN(score)) {
+                showToast('请填写完整资料', true);
+                return;
+            }
+
+            const { error } = await db
+                .from('students')
+                .insert([{ name, subject, score, semester, user_id: currentUser.id }]);
+
+            if (error) {
+                showToast('新增失败：' + error.message, true);
+                return;
+            }
+
+            showToast('✅ 新增成功！');
+            document.getElementById('name').value = '';
+            document.getElementById('score').value = '';
+            loadGrades();
+        });
+
+        // ===== 编辑 =====
+        function openEdit(id) {
+            const row = allGrades.find(r => r.id === id);
+            if (!row) return;
+            document.getElementById('editId').value = row.id;
+            document.getElementById('editName').value = row.name;
+            document.getElementById('editSubject').value = row.subject;
+            document.getElementById('editScore').value = row.score;
+            document.getElementById('editSemester').value = row.semester;
+            document.getElementById('editModal').classList.add('show');
+        }
+
+        function closeEdit() {
+            document.getElementById('editModal').classList.remove('show');
+        }
+
+        async function saveEdit() {
+            const id = parseInt(document.getElementById('editId').value);
+            const name = document.getElementById('editName').value.trim();
+            const subject = document.getElementById('editSubject').value;
+            const score = parseInt(document.getElementById('editScore').value);
+            const semester = document.getElementById('editSemester').value.trim();
+
+            if (!name || isNaN(score) || score < 0 || score > 100) {
+                showToast('请填写正确资料（分数 0-100）', true);
+                return;
+            }
+
+            const { error } = await db
+                .from('students')
+                .update({ name, subject, score, semester })
+                .eq('id', id);
+
+            if (error) {
+                showToast('编辑失败：' + error.message, true);
+                return;
+            }
+
+            showToast('✅ 修改成功！');
+            closeEdit();
+            loadGrades();
+        }
+
+        document.getElementById('editModal').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) closeEdit();
+        });
+
+        // ===== 删除 =====
+        async function deleteGrade(id) {
+            if (!confirm('确定要删除这笔成绩吗？')) return;
+
+            const { error } = await db
+                .from('students')
+                .delete()
+                .eq('id', id);
+
+            if (error) {
+                showToast('删除失败：' + error.message, true);
+                return;
+            }
+
+            showToast('已删除');
+            loadGrades();
+        }
+
+        // ===== 汇出 Excel =====
+        function exportExcel() {
+            const nameKeyword = document.getElementById('filterName').value.trim().toLowerCase();
+            const subjectFilter = document.getElementById('filterSubject').value;
+
+            let exportData = allGrades;
+            if (nameKeyword) exportData = exportData.filter(r => r.name.toLowerCase().includes(nameKeyword));
+            if (subjectFilter) exportData = exportData.filter(r => r.subject === subjectFilter);
+
+            if (exportData.length === 0) {
+                showToast('没有资料可汇出', true);
+                return;
+            }
+
+            const rows = exportData.map(r => ({
+                '姓名': r.name,
+                '科目': r.subject,
+                '分数': r.score,
+                '学期': r.semester,
+                '建立时间': new Date(r.created_at).toLocaleString('zh-CN')
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(rows);
+            ws['!cols'] = [{ wch: 12 }, { wch: 10 }, { wch: 8 }, { wch: 10 }, { wch: 20 }];
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '成绩列表');
+            XLSX.writeFile(wb, `成绩管理_${new Date().toISOString().slice(0, 10)}.xlsx`);
+            showToast('✅ Excel 已汇出！');
+        }
+
+        // ===== 启动：检查是否已有登入会话 =====
+        checkSession();
+    </script>
+</body>
+</html>
